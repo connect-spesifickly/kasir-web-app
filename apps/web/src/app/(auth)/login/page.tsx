@@ -40,6 +40,7 @@ export default function Login() {
         redirect: false,
       });
       if (result?.error) {
+        toast("Login Failed, Maybe your email or password is incorrect");
         console.error(result.error);
       } else {
         toast("Login success");
