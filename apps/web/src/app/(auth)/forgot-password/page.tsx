@@ -21,7 +21,6 @@ interface FormValues {
 export default function ForgotPasswordRequest() {
   const [isRequest, setIsRequest] = React.useState(false);
   const router = useRouter();
-
   const initialValues: FormValues = {
     email: "",
   };
