@@ -68,9 +68,14 @@ export function FinancialSummary({
 
     // Map tanggal ke data transaksi, default 0 jika tidak ada
     return days.map((date) => {
-      const dateStr = date.toISOString().split("T")[0];
+      // Use local date string (YYYY-MM-DD) to match backend per-day buckets
+      const localYMD = new Date(
+        date.getTime() - date.getTimezoneOffset() * 60000
+      )
+        .toISOString()
+        .slice(0, 10);
       const found = dailyTransactions.find(
-        (t) => t.date.slice(0, 10) === dateStr
+        (t) => t.date.slice(0, 10) === localYMD
       );
       return {
         date: date.toLocaleDateString("id-ID", {

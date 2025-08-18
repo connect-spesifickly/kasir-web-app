@@ -1,4 +1,5 @@
 import prisma from "../prisma";
+import { localDayRangeFromYMD } from "../utils/timezone";
 
 class ReportService {
   async salesReport({
@@ -8,19 +9,16 @@ class ReportService {
     startDate: string;
     endDate: string;
   }) {
-    const startOfDay = new Date(startDate);
-    startOfDay.setHours(0, 0, 0, 0); // Pastikan mulai dari awal hari
-
-    const endOfDay = new Date(endDate);
-    endOfDay.setHours(23, 59, 59, 999); // Pastikan berakhir di akhir hari
+    const { start: startUTC } = localDayRangeFromYMD(startDate);
+    const { endExclusive: endUTC } = localDayRangeFromYMD(endDate);
 
     const result = await prisma.sale.aggregate({
       _sum: { totalAmount: true },
       _count: { id: true },
       where: {
         transactionTime: {
-          gte: startOfDay,
-          lte: endOfDay,
+          gte: startUTC,
+          lt: endUTC,
         },
       },
     });
@@ -37,12 +35,8 @@ class ReportService {
     startDate: string;
     endDate: string;
   }) {
-    // Pastikan tanggal diformat dengan benar untuk keamanan dan fungsionalitas
-    const startOfDay = new Date(startDate);
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date(endDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    const { start: startUTC } = localDayRangeFromYMD(startDate);
+    const { endExclusive: endUTC } = localDayRangeFromYMD(endDate);
 
     // Menggunakan $queryRaw untuk menulis SQL murni
     // `Prisma.sql` digunakan untuk mencegah SQL Injection
@@ -54,7 +48,7 @@ class ReportService {
         "sale_details"
       WHERE 
         "sale_id" IN (
-          SELECT id FROM "sales" WHERE "transaction_time" BETWEEN ${startOfDay} AND ${endOfDay}
+          SELECT id FROM "sales" WHERE "transaction_time" >= ${startUTC} AND "transaction_time" < ${endUTC}
         );
     `;
 
@@ -72,11 +66,8 @@ class ReportService {
     startDate: string;
     endDate: string;
   }) {
-    const startOfDay = new Date(startDate);
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date(endDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    const { start: startUTC } = localDayRangeFromYMD(startDate);
+    const { endExclusive: endUTC } = localDayRangeFromYMD(endDate);
 
     const result: [{ total_loss_value: number | bigint | null }] =
       await prisma.$queryRaw`
@@ -87,7 +78,7 @@ class ReportService {
     JOIN
       "products" as p ON sa."product_id" = p.id
     WHERE
-      sa."created_at" BETWEEN ${startOfDay} AND ${endOfDay}
+      sa."created_at" >= ${startUTC} AND sa."created_at" < ${endUTC}
       AND sa."quantity_change" < 0
       AND sa."reason" NOT IN ('Recount Stok', 'Retur Supplier');
   `;
@@ -105,7 +96,11 @@ class ReportService {
     startDate: string;
     endDate: string;
   }) {
-    // Ambil transaksi per hari, omzet, profit, loss, dan jumlah transaksi
+    // Gunakan boundary UTC yang mewakili hari lokal bisnis (UTC+8 default)
+    const { start: startUTC } = localDayRangeFromYMD(startDate);
+    const { endExclusive: endUTC } = localDayRangeFromYMD(endDate);
+
+    // Agregasi per-hari berdasarkan tanggal lokal (UTC+8) menggunakan AT TIME ZONE
     const result: Array<{
       date: string;
       revenue: number | bigint;
@@ -115,32 +110,32 @@ class ReportService {
     }> = await prisma.$queryRaw`
       WITH sales_per_day AS (
         SELECT
-          DATE("transaction_time") AS date,
-          SUM("total_amount") AS revenue,
-          COUNT(id) AS transaction_count
-        FROM "sales"
-        WHERE "transaction_time" BETWEEN ${startDate}::date AND ${endDate}::date + INTERVAL '1 day' - INTERVAL '1 second'
-        GROUP BY DATE("transaction_time")
+          (s."transaction_time" AT TIME ZONE 'Asia/Jakarta')::date AS date,
+          SUM(s."total_amount") AS revenue,
+          COUNT(s.id) AS transaction_count
+        FROM "sales" s
+        WHERE s."transaction_time" >= ${startUTC} AND s."transaction_time" < ${endUTC}
+        GROUP BY 1
       ),
       profit_per_day AS (
         SELECT
-          DATE(s."transaction_time") AS date,
+          (s."transaction_time" AT TIME ZONE 'Asia/Jakarta')::date AS date,
           SUM((sd."price_at_sale" - sd."cost_at_sale") * sd.quantity) AS profit
         FROM "sale_details" sd
         JOIN "sales" s ON sd."sale_id" = s.id
-        WHERE s."transaction_time" BETWEEN ${startDate}::date AND ${endDate}::date + INTERVAL '1 day' - INTERVAL '1 second'
-        GROUP BY DATE(s."transaction_time")
+        WHERE s."transaction_time" >= ${startUTC} AND s."transaction_time" < ${endUTC}
+        GROUP BY 1
       ),
       loss_per_day AS (
         SELECT
-          DATE(sa."created_at") AS date,
+          (sa."created_at" AT TIME ZONE 'Asia/Jakarta')::date AS date,
           SUM(ABS(sa."quantity_change") * p."cost_price") AS loss
         FROM "stock_adjustments" sa
         JOIN "products" p ON sa."product_id" = p.id
-        WHERE sa."created_at" BETWEEN ${startDate}::date AND ${endDate}::date + INTERVAL '1 day' - INTERVAL '1 second'
+        WHERE sa."created_at" >= ${startUTC} AND sa."created_at" < ${endUTC}
           AND sa."quantity_change" < 0
           AND sa."reason" NOT IN ('Recount Stok', 'Retur Supplier')
-        GROUP BY DATE(sa."created_at")
+        GROUP BY 1
       )
       SELECT
         d.date,

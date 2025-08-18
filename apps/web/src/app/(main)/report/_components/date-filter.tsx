@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toLocalDateInputValue } from "@/lib/date";
 
 interface DateFilterProps {
   dateFrom: string;
@@ -53,7 +54,7 @@ export function DateFilter({
               value={dateTo}
               onChange={(e) => onDateToChange(e.target.value)}
               min={dateFrom}
-              max={new Date().toISOString().split("T")[0]}
+              max={toLocalDateInputValue()}
             />
           </div>
           <Button onClick={onApplyFilter} disabled={loading || refreshing}>

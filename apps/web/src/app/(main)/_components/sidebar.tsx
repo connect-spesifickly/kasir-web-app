@@ -134,7 +134,11 @@ export function SidebarPage({ activePage }: SidebarProps) {
                         mutate(["products"]);
                         mutate(["categories"]);
                       } else if (item.id === "report") {
-                        const today = new Date().toISOString().split("T")[0];
+                        const tzOffsetMs =
+                          new Date().getTimezoneOffset() * 60000;
+                        const today = new Date(Date.now() - tzOffsetMs)
+                          .toISOString()
+                          .slice(0, 10);
                         mutate(["report", today, today]);
                       } else if (item.id === "adjustment") {
                         mutate(["stock-adjustments"]);

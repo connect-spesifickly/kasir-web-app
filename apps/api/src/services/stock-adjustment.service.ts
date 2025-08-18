@@ -1,5 +1,6 @@
 import prisma from "../prisma";
 import { ResponseError } from "../helpers/error";
+import { localDayRangeFromYMD } from "../utils/timezone";
 
 class StockAdjustmentService {
   async create({
@@ -64,11 +65,8 @@ class StockAdjustmentService {
     const { search, skip, take, startDate, endDate, orderBy, orderDirection } =
       query;
     const filter: any = {};
-    const startOfDay = new Date(startDate);
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date(endDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    const { start: startUTC } = localDayRangeFromYMD(startDate);
+    const { endExclusive: endUTC } = localDayRangeFromYMD(endDate);
 
     if (search) {
       // Filter ini sudah efisien
@@ -79,7 +77,7 @@ class StockAdjustmentService {
       ];
     }
     if (startDate && endDate) {
-      filter.createdAt = { gte: startOfDay, lte: endOfDay };
+      filter.createdAt = { gte: startUTC, lt: endUTC };
     }
 
     // Sorting

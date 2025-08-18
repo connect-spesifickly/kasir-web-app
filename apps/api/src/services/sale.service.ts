@@ -1,6 +1,7 @@
 import prisma from "../prisma";
 import { ResponseError } from "../helpers/error";
 import { Product } from "../interfaces/product.interface";
+import { localDayRangeFromYMD } from "../utils/timezone";
 
 class SaleService {
   async create({ cart }: { cart: { productId: string; quantity: number }[] }) {
@@ -103,9 +104,11 @@ class SaleService {
       };
     }
     if (startDate && endDate) {
+      const { start } = localDayRangeFromYMD(startDate);
+      const { endExclusive } = localDayRangeFromYMD(endDate);
       filter.transactionTime = {
-        gte: new Date(startDate),
-        lte: new Date(endDate),
+        gte: start,
+        lt: endExclusive,
       };
     }
     const sales = await prisma.sale.findMany({
@@ -148,18 +151,15 @@ class SaleService {
     startDate: string;
     endDate: string;
   }) {
-    const startOfDay = new Date(startDate);
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date(endDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    const { start: startUTC } = localDayRangeFromYMD(startDate);
+    const { endExclusive: endUTC } = localDayRangeFromYMD(endDate);
 
     // Ambil semua sale beserta detail dan produk
     const sales = await prisma.sale.findMany({
       where: {
         transactionTime: {
-          gte: startOfDay,
-          lte: endOfDay,
+          gte: startUTC,
+          lt: endUTC,
         },
       },
       include: {

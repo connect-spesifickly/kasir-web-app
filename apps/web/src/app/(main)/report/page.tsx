@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { toLocalDateInputValue } from "@/lib/date";
 import { DateFilter } from "./_components/date-filter";
 import { FinancialSummary } from "./_components/financial-summary";
 import { StockAdjustmentList } from "./_components/stock-adjustment-list";
@@ -12,10 +13,10 @@ export default function BusinessReportPage() {
   const [filterDateFrom, setFilterDateFrom] = useState(() => {
     const date = new Date();
     date.setDate(date.getDate() - 2); // 2 hari yang lalu
-    return date.toISOString().split("T")[0];
+    return toLocalDateInputValue(date);
   });
-  const [filterDateTo, setFilterDateTo] = useState(
-    () => new Date().toISOString().split("T")[0] // hari ini
+  const [filterDateTo, setFilterDateTo] = useState(() =>
+    toLocalDateInputValue()
   );
   // State untuk fetch data (hanya berubah saat Terapkan Filter)
   const [dateFrom, setDateFrom] = useState(filterDateFrom);

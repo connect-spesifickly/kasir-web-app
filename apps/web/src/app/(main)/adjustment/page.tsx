@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toLocalDateInputValue } from "@/lib/date";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,12 +46,8 @@ import type { StockAdjustmentCreateData } from "@/types/stock-adjustment";
 
 export default function PenyesuaianStokPage() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [dateFrom, setDateFrom] = useState(() =>
-    new Date().toISOString().slice(0, 10)
-  );
-  const [dateTo, setDateTo] = useState(() =>
-    new Date().toISOString().slice(0, 10)
-  );
+  const [dateFrom, setDateFrom] = useState(() => toLocalDateInputValue());
+  const [dateTo, setDateTo] = useState(() => toLocalDateInputValue());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   // Pagination & sorting state
   const [page, setPage] = useState(1);
@@ -94,8 +91,8 @@ export default function PenyesuaianStokPage() {
 
   const resetFilters = () => {
     setSearchTerm("");
-    setDateFrom(new Date().toISOString().slice(0, 10));
-    setDateTo(new Date().toISOString().slice(0, 10));
+    setDateFrom(toLocalDateInputValue());
+    setDateTo(toLocalDateInputValue());
   };
 
   return (
